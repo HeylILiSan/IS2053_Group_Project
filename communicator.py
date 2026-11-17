@@ -9,7 +9,7 @@ from mailcow import MailCow
 result = subprocess.run(
     [],
     text = True,
-    check = True
+    check = True,
     timeout = 10
 )
 
