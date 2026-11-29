@@ -1,6 +1,5 @@
 import pandas as pd
 
-
 def get_trusted_emails() -> list[str]:
     """
     Prompts the user to input trusted email addresses from the console
@@ -59,11 +58,11 @@ def email_security_checker(email_to_check: str, db: pd.DataFrame) -> bool:
         return False
 
     cleaned_email = email_to_check.strip().lower()
-    matches = db.loc[db["email"] == cleaned_email, "status"]
+    matches = db.loc[db["Email"] == cleaned_email, "List"]
 
     if not matches.empty:
         status = matches.iloc[0]
-        return status == "whitelist"
+        return status == "white"
 
     # Email is not in the database; ask the user if they trust it
     while True:
@@ -75,15 +74,15 @@ def email_security_checker(email_to_check: str, db: pd.DataFrame) -> bool:
             .lower()
         )
         if response in ("y", "yes"):
-            status = "whitelist"
+            status = "white"
             break
         if response in ("n", "no"):
-            status = "blacklist"
+            status = "black"
             break
         print("Please enter 'y' (yes) or 'n' (no).")
 
-    db.loc[len(db)] = {"email": cleaned_email, "status": status}
-    return status == "whitelist"
+    db.loc[len(db)] = {"Email": cleaned_email, "List": status}
+    return status == "white"
 
 
 def main() -> None:

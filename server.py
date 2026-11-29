@@ -4,6 +4,8 @@ import asyncio # asynchronous script running
 import signal # check for keyboard interrupt
 # pyrefly: ignore[missing-import]
 from aiosmtpd.controller import Controller # server controller
+import main as comm
+import database_config as dbc
 
 class MailHandler: # handler object
 
@@ -15,14 +17,19 @@ class MailHandler: # handler object
         # Here would be the code to decide if the email is allowed through or not.
         # It will take the sender and run it through the authenticator, then set accepted to True or False.
         accepted = True
+        print(sender)
+        db = dbc.import_database()
+        accepted = comm.email_security_checker(sender, db)
 
         if accepted:
             envelope.rcpt_tos.append(address)
             # if accepted, return positive status code 250
+            print(f"DEBUG: Message from {sender} approved.")
             return "250 ACCEPTED"
 
         else:
             # if rejected, return negative status code 550
+            print(f"DEBUG: Message from {sender} blocked.")
             return "550 REJECTED"
 
     async def handle_DATA(self, server, session, envelope):

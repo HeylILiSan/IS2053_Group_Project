@@ -18,6 +18,7 @@
 import numpy as np # used for quickly searching through arrays
 import pandas as pd  # used for creating a dataframe
 import sys # used for closing the program
+from pathlib import Path
 
 # endregion
 
@@ -109,13 +110,13 @@ def redo() -> pd.DataFrame:
 
 # this group of functions is for interacting with the .csv file
 
-def import_database(p : str = "senders.csv") -> pd.DataFrame:
+def import_database(p : str = 'senders.csv') -> pd.DataFrame:
     """Imports the database csv as a pandas dataframe"""
 
     buffer_reset()
-
+    csv_path = Path(__file__).resolve().parent / str(p)
     print(f"[LOG]: Importing database {p} as dataframe...")
-    df = pd.read_csv(p, dtype = {'Phone' : str})
+    df = pd.read_csv(csv_path, dtype = {'Phone' : str})
     print("[LOG]: Done.")
 
     print("[LOG]: Saving initial state to buffer...")
@@ -127,8 +128,9 @@ def import_database(p : str = "senders.csv") -> pd.DataFrame:
 
 def export_database(df : pd.DataFrame, p : str = "senders.csv") -> None:
     """Exports the dataframe to the database csv"""
+    csv_path = Path(__file__).resolve().parent / str(p)
     print(f"[LOG]: Exporting dataframe to {p}...")
-    df.to_csv(str(p), index = False)
+    df.to_csv(str(csv_path), index = False)
     print("[LOG]: Done.")
 
 # endregion
