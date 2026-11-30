@@ -1,115 +1,98 @@
-import pandas as pd
+"""THE EMAIL SERVER"""
 
-def get_trusted_emails() -> list[str]:
-    """
-    Prompts the user to input trusted email addresses from the console
-    and returns them as a normalized list.
-    """
-    print("=== Trusted Email Setup ===")
-    print("Enter trusted email addresses one by one. Type 'done' when finished.\n")
+import asyncio # asynchronous script running
+import signal # check for keyboard interrupt
+# pyrefly: ignore[missing-import]
+from aiosmtpd.controller import Controller # server controller
+import main as comm
+import database_config as dbc
 
-    trusted_list: list[str] = []
+class MailHandler: # handler object
 
-    while True:
-        email = input("Enter a trusted email address (or type 'done'): ").strip()
+    async def handle_RCPT(self, server, session, envelope, address, rcpt_options):
+        """Triggers when message is being received, allow/block should go here"""
 
-        if email.lower() == "done":
-            break
+        sender = envelope.mail_from # string of sender's email address
 
-        if not email:
-            print("Email cannot be empty. Please try again.")
-            continue
+        # Here would be the code to decide if the email is allowed through or not.
+        # It will take the sender and run it through the authenticator, then set accepted to True or False.
+        accepted = True
+        print(sender)
+        db = dbc.import_database()
+        accepted = comm.email_security_checker(sender, db)
 
-        cleaned_email = email.lower()
-        if cleaned_email not in trusted_list:
-            trusted_list.append(cleaned_email)
-            print(f" -> Added '{cleaned_email}' to trusted list.")
+        if accepted:
+            envelope.rcpt_tos.append(address)
+            # if accepted, return positive status code 250
+            print(f"DEBUG: Message from {sender} approved.")
+            return "250 ACCEPTED"
 
-    print(f"\n[Info] Successfully registered {len(trusted_list)} trusted email(s).")
-    return trusted_list
-
-
-def build_email_database(trusted_emails: list[str] | None = None) -> pd.DataFrame:
-    """
-    Initializes a pandas DataFrame containing emails and their status
-    ('whitelist' or 'blacklist').
-    """
-    records = []
-    if trusted_emails:
-        for email in trusted_emails:
-            cleaned = email.strip().lower()
-            if cleaned:
-                records.append({"email": cleaned, "status": "whitelist"})
-
-    df = pd.DataFrame(records, columns=["email", "status"]).drop_duplicates(
-        subset=["email"], keep="last"
-    ).reset_index(drop=True)
-    return df
-
-
-def email_security_checker(email_to_check: str, db: pd.DataFrame) -> bool:
-    """
-    Checks `email_to_check` against the pandas DataFrame `db`.
-    - If present, checks whether its status is 'whitelist'.
-    - If absent, prompts the user whether they trust the email, records it as
-      'whitelist' or 'blacklist' in `db`, and returns True/False accordingly.
-    """
-    if not email_to_check or not email_to_check.strip():
-        return False
-
-    cleaned_email = email_to_check.strip().lower()
-    matches = db.loc[db["Email"] == cleaned_email, "List"]
-
-    if not matches.empty:
-        status = matches.iloc[0]
-        return status == "white"
-
-    # Email is not in the database; ask the user if they trust it
-    while True:
-        response = (
-            input(
-                f"'{cleaned_email}' is not in the database. Do you trust this email? (y/n): "
-            )
-            .strip()
-            .lower()
-        )
-        if response in ("y", "yes"):
-            status = "white"
-            break
-        if response in ("n", "no"):
-            status = "black"
-            break
-        print("Please enter 'y' (yes) or 'n' (no).")
-
-    db.loc[len(db)] = {"Email": cleaned_email, "List": status}
-    return status == "white"
-
-
-def main() -> None:
-    trusted_emails = get_trusted_emails()
-    email_db = build_email_database(trusted_emails)
-
-    print("\nYou can now check incoming emails.")
-    print("----------------------------------------")
-
-    while True:
-        email_input = input(
-            "Enter an email address to check (Type 'exit' to quit): "
-        ).strip()
-
-        if email_input.lower() == "exit":
-            print("\nExiting email checker. Goodbye!")
-            break
-
-        if not email_input:
-            continue
-
-        is_allowed = email_security_checker(email_input, email_db)
-        if is_allowed:
-            print(f" [SAFE] '{email_input}' is WHITELISTED.\n")
         else:
-            print(f" [BLOCKED] '{email_input}' is BLACKLISTED / NOT TRUSTED.\n")
+            # if rejected, return negative status code 550
+            print(f"DEBUG: Message from {sender} blocked.")
+            return "550 REJECTED"
+
+    async def handle_DATA(self, server, session, envelope):
+        """Triggers if message accepted by RCPT"""
+
+        # Extracted info
+        Sender = envelope.mail_from # string containing the email address of the sender
+        Receivers = envelope.rcpt_tos # list of strings containing the email addresses of the receivers
+        Contents = envelope.content.decode('utf-8', errors = 'replace') # big string containing a the content type, content transfer encoding, mime version, subject, from, to, and body
+
+        print("DEBUG: Message Received")
+
+        # here would be the printout of the message
+
+        return "250 OK"
 
 
-if __name__ == "__main__":
-    main()
+
+async def main():
+    handler = MailHandler() # set up handler
+
+    controller = Controller(handler, hostname='127.0.0.1', port=8025)
+    # first argument is mail handler object
+    # "hostname" keyword argument takes a string for the ip address of the host machine (127.0.0.1 is local host)
+    # "port" keyword argument takes an integer as the port used for communications, default for smtp protocol is TCP 8025
+
+    controller.start() # start loop
+    print(f"SMTP server running @ {controller.hostname}:{controller.port}")
+    print(f"Ctrl + C to stop")
+
+    stop_event = asyncio.Event()
+
+    def stop_server():
+        print("\nStopping server...")
+        stop_event.set()
+
+    loop = asyncio.get_running_loop() # registers OS signals
+
+    try:
+        loop.add_signal_handler(signal.SIGINT, stop_server)
+        loop.add_signal_handler(signal.SIGTERM, stop_server)
+    except NotImplementedError:
+        # fallback for windows which does not support add_signal_handler
+        pass
+
+    try:
+        # pause execution without blocking hooks
+        if hasattr(signal, 'SIGINT') and stop_event.is_set() is False:
+            while not stop_event.is_set():
+                try:
+                    # interrupt handling for windows
+                    await asyncio.sleep(0.5)
+                except asyncio.CancelledError:
+                    break
+        else:
+            await stop_event.wait()
+    finally:
+        controller.stop() # stops server
+
+
+if __name__ == '__main__':
+    # run loop
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt: # end if keyboard interrupt)
+        pass
