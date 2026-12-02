@@ -19,8 +19,7 @@ class MailHandler: # handler object
         # Here would be the code to decide if the email is allowed through or not.
         # It will take the sender and run it through the authenticator, then set accepted to True or False.
         accepted = True
-        db = dbc.import_database()
-        accepted = comm.email_security_checker(sender, db)
+        accepted = comm.email_security_checker(sender)
 
         if accepted:
             envelope.rcpt_tos.append(address)
