@@ -14,6 +14,8 @@ class MailHandler: # handler object
 
         sender = envelope.mail_from # string of sender's email address
 
+        print(f"[LOG]: Incoming message from {sender}")
+
         # Here would be the code to decide if the email is allowed through or not.
         # It will take the sender and run it through the authenticator, then set accepted to True or False.
         accepted = True
@@ -23,12 +25,12 @@ class MailHandler: # handler object
         if accepted:
             envelope.rcpt_tos.append(address)
             # if accepted, return positive status code 250
-            print(f"DEBUG: Message from {sender} approved.")
+            print(f"[LOG]: Message from {sender} approved.")
             return "250 ACCEPTED"
 
         else:
             # if rejected, return negative status code 550
-            print(f"DEBUG: Message from {sender} blocked.")
+            print(f"[LOG]: Message from {sender} blocked.")
             return "550 REJECTED"
 
     async def handle_DATA(self, server, session, envelope):
@@ -39,11 +41,8 @@ class MailHandler: # handler object
         Receivers = envelope.rcpt_tos # list of strings containing the email addresses of the receivers
         Contents = envelope.content.decode('utf-8', errors = 'replace') # big string containing a the content type, content transfer encoding, mime version, subject, from, to, and body
 
-        print("DEBUG: Message Received")
-
         print("="*40)
-        print(f"EMAIL FROM: {Sender}")
-        print(f"EMAIL TO: {Receivers}")
+        print("[LOG]: New message")
         print("="*40)
         print(Contents)
         print("="*40)

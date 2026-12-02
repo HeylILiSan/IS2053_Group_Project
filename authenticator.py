@@ -1,4 +1,5 @@
 import pandas as pd
+import database_config as dbc
 
 def get_trusted_emails() -> list[str]:
     """
@@ -47,7 +48,7 @@ def build_email_database(trusted_emails: list[str] | None = None) -> pd.DataFram
     return df
 
 
-def email_security_checker(email_to_check: str, db: pd.DataFrame) -> bool:
+def email_security_checker(email_to_check: str, p: str = "senders.csv") -> bool:
     """
     Checks `email_to_check` against the pandas DataFrame `db`.
     - If present, checks whether its status is 'whitelist'.
@@ -57,8 +58,11 @@ def email_security_checker(email_to_check: str, db: pd.DataFrame) -> bool:
     if not email_to_check or not email_to_check.strip():
         return False
 
+    db = dbc.import_database()
+
     cleaned_email = email_to_check.strip().lower()
     matches = db.loc[db["Email"] == cleaned_email, "List"]
+    alias = cleaned_email.split(sep="@")[0]
 
     if not matches.empty:
         status = matches.iloc[0]
@@ -66,9 +70,10 @@ def email_security_checker(email_to_check: str, db: pd.DataFrame) -> bool:
 
     # Email is not in the database; ask the user if they trust it
     while True:
+        print(f"[ERROR]: '{cleaned_email}' is not in the database.")
         response = (
             input(
-                f"'{cleaned_email}' is not in the database. Do you trust this email? (y/n): "
+                f"[INPUT]: Do you trust this email? (y/n): "
             )
             .strip()
             .lower()
@@ -81,7 +86,9 @@ def email_security_checker(email_to_check: str, db: pd.DataFrame) -> bool:
             break
         print("Please enter 'y' (yes) or 'n' (no).")
 
-    db.loc[len(db)] = {"Email": cleaned_email, "List": status}
+    entry = [alias,"",cleaned_email,status]
+    db.loc[len(db)] = entry
+    dbc.export_database(db)
     return status == "white"
 
 
