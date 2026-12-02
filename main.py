@@ -17,7 +17,6 @@ class MailHandler: # handler object
         # Here would be the code to decide if the email is allowed through or not.
         # It will take the sender and run it through the authenticator, then set accepted to True or False.
         accepted = True
-        print(sender)
         db = dbc.import_database()
         accepted = comm.email_security_checker(sender, db)
 
@@ -42,7 +41,12 @@ class MailHandler: # handler object
 
         print("DEBUG: Message Received")
 
-        # here would be the printout of the message
+        print("="*40)
+        print(f"EMAIL FROM: {Sender}")
+        print(f"EMAIL TO: {Receivers}")
+        print("="*40)
+        print(Contents)
+        print("="*40)
 
         return "250 OK"
 
